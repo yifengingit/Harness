@@ -4,6 +4,8 @@
 
 > 当前配置的上游（见 `.env`）：`open.bigmodel.cn` 的 Anthropic 兼容接口，模型 `glm-5.2`。
 
+> **English setup guide for macOS and Windows: [SETUP.md](SETUP.md)**
+
 ---
 
 ## 目录结构
