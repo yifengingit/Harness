@@ -2,7 +2,8 @@
 
 一个把 **Claude Code** 接到 **Anthropic 兼容上游**（vLLM / GLM 等）的轻量透传代理，并附带请求/响应抓包、本地 trace 查看器。
 
-> 当前配置的上游（见 `.env`）：`open.bigmodel.cn` 的 Anthropic 兼容接口，模型 `glm-5.2`。
+> 上游地址和模型由 `.env` 决定，仓库里不含 `.env`，需自行创建。例如 `open.bigmodel.cn` 的 Anthropic
+> 兼容接口 + `glm-5.2`，或直接指向 `api.anthropic.com`（此时不要设 `API_KEY`，留空才能让订阅登录透传）。
 
 > **English setup guide for macOS and Windows: [SETUP.md](SETUP.md)**
 
@@ -62,7 +63,8 @@ claude_proxy/
 ### `run_claude.sh` — 一键跑通
 - 先探活 `/healthz`，没起就自动拉起代理（写 `proxy.log`），就绪后才继续。
 - 把 `ANTHROPIC_BASE_URL` 指向本地代理，映射好 `API_KEY → ANTHROPIC_API_KEY / AUTH_TOKEN`。
-- 最后 `exec claude "$@"`，即把 `claude` CLI 的所有流量导入代理。
+- 最后 `claude "$@"`（**刻意不用 `exec`**：脚本要留在进程树里，退出时靠 `trap cleanup EXIT` 收掉自己拉起的代理）。
+- 只关自己起的代理。探活发现代理已经在跑，就复用它，退出时也不动它。
 
 ### `trace_viewer/` — 抓包查看器
 - `bash trace_viewer/run_trace_viewer.sh` → `http://127.0.0.1:30013`。
@@ -88,6 +90,14 @@ bash trace_viewer/run_trace_viewer.sh
 # 然后浏览器打开 http://127.0.0.1:30013
 ```
 
+> **只有经过代理的会话才会被记录。** `ANTHROPIC_BASE_URL` 在 CLI 启动那一刻读取一次，所以直接敲
+> `claude` 的会话是直连上游、不留痕迹的，**已经在跑的会话也无法补抓** —— 只能新开终端。
+> 想让代理常驻、同时接多个会话，用方式一起代理，再在别的终端里：
+>
+> ```bash
+> ANTHROPIC_BASE_URL=http://127.0.0.1:30012 claude
+> ```
+
 **端口约定**
 
 | 服务        | 默认地址            |
@@ -103,4 +113,6 @@ bash trace_viewer/run_trace_viewer.sh
 ## 备注
 - `*.orig` 是改动前的备份；`*.pid` 记录查看器进程号。
 - `.env` 含真实 `API_KEY`，分享/提交前注意脱敏。
-- `reports/` 下是历史抓包，会持续增长，按需清理。
+- `reports/` 下是历史抓包，会持续增长，按需清理。已加入 `.gitignore`：仓库自带的样例 trace 仍是
+  tracked 的，但你自己新产生的会话不会出现在 `git status` 里，也就不会被 `git add .` 误提交。
+  抓包正文是原样存的（只脱敏认证头），里面有完整对话和读过的文件内容，分享前务必先看一眼。

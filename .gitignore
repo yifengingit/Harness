@@ -7,6 +7,12 @@
 *.log
 *.pid
 
+# Captured traffic. Trace bodies are stored verbatim (only auth headers are redacted),
+# so they routinely contain source code and conversation history. The sample traces
+# already committed under reports/ stay tracked; this keeps *new* sessions out of
+# `git status` so they cannot be swept up by `git add .`.
+reports/
+
 # Local backups
 *.orig
 
