@@ -497,7 +497,7 @@ async def proxy(path: str, request: Request) -> Response:
         async def body_iter() -> AsyncIterator[bytes]:
             response_chunks: list[bytes] = []
             try:
-                async for chunk in upstream_response.aiter_raw():
+                async for chunk in upstream_response.aiter_bytes():
                     if report_path is not None:
                         response_chunks.append(chunk)
                     yield chunk
