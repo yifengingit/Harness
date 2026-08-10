@@ -24,7 +24,7 @@ HEALTH_URL="$PROXY_URL/healthz"
 PROXY_LOG="${CLAUDE_PROXY_LOG:-$SCRIPT_DIR/proxy.log}"
 
 if ! command -v claude >/dev/null 2>&1; then
-  printf 'claude command not found in WSL PATH.\n' >&2
+  printf 'claude command not found in PATH.\n' >&2
   exit 127
 fi
 if ! command -v curl >/dev/null 2>&1; then
@@ -48,18 +48,29 @@ cleanup() {
 trap cleanup EXIT
 
 if ! curl -fsS --max-time 1 "$HEALTH_URL" >/dev/null 2>&1; then
-  setsid "$UV_BIN" run \
-    --with fastapi \
-    --with httpx \
-    --with uvicorn \
-    python "$SCRIPT_DIR/claude_proxy.py" \
-    --host "$PROXY_HOST" \
-    --port "$PROXY_PORT" \
-    --upstream "$UPSTREAM_URL" \
-    --direct \
-    --report \
-    --log-level "${CLAUDE_PROXY_LOG_LEVEL:-info}" \
-    >"$PROXY_LOG" 2>&1 &
+  proxy_cmd=(
+    "$UV_BIN" run
+    --with fastapi
+    --with httpx
+    --with uvicorn
+    python "$SCRIPT_DIR/claude_proxy.py"
+    --host "$PROXY_HOST"
+    --port "$PROXY_PORT"
+    --upstream "$UPSTREAM_URL"
+    --direct
+    --report
+    --log-level "${CLAUDE_PROXY_LOG_LEVEL:-info}"
+  )
+  # Give the proxy its own process group so cleanup can signal the whole tree
+  # (uv spawns python as a child). setsid ships with util-linux and is absent on
+  # macOS; enabling job control puts a background job in its own group anywhere.
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "${proxy_cmd[@]}" >"$PROXY_LOG" 2>&1 &
+  else
+    set -m
+    "${proxy_cmd[@]}" >"$PROXY_LOG" 2>&1 &
+    set +m
+  fi
   proxy_pid=$!
   proxy_started=1
 fi
